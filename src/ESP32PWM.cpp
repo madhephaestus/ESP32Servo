@@ -15,7 +15,7 @@ ESP32PWM * ESP32PWM::ChannelUsed[NUM_PWM]; // used to track whether a channel is
 long ESP32PWM::timerFreqSet[4] = { -1, -1, -1, -1 };
 int ESP32PWM::timerCount[4] = { 0, 0, 0, 0 };
 
-#if defined(CONFIG_IDF_TARGET_ESP32S3)
+#if defined(ESP32PWM_USE_MCPWM)
 MCPWMTimerInfo ESP32PWM::mcpwmTimers[MCPWM_NUM_UNITS][MCPWM_NUM_TIMERS_PER_UNIT];
 #endif
 
@@ -49,7 +49,7 @@ ESP32PWM::ESP32PWM(bool variableFrequency) : useVariableFrequency(variableFreque
 	if (PWMCount == -1) {
 		for (int i = 0; i < NUM_PWM; i++)
 			ChannelUsed[i] = NULL; // load invalid data into the storage array of pin mapping
-#if defined(CONFIG_IDF_TARGET_ESP32S3)
+#if defined(ESP32PWM_USE_MCPWM)
 		// MCPWMTimerInfo struct is initialized with default values in the struct definition
 		ESP_LOGI(TAG, "ESP32S3 detected - MCPWM support enabled");
 #elif defined(CONFIG_IDF_TARGET_ESP32C5)
@@ -134,7 +134,7 @@ int ESP32PWM::allocatenext(double freq) {
 				}
 			}
 			// if no LEDC, try MCPWM (ESP32S3 only)
-#if defined(CONFIG_IDF_TARGET_ESP32S3)
+#if defined(ESP32PWM_USE_MCPWM)
 			for(int u=0; u<MCPWM_NUM_UNITS; u++) {
 				for(int t=0; t<MCPWM_NUM_TIMERS_PER_UNIT; t++) {
 					if (mcpwmTimers[u][t].operatorCount == 0) {
@@ -156,7 +156,7 @@ int ESP32PWM::allocatenext(double freq) {
 #endif
 		} else {
 			// non-variable, prefer MCPWM with shared freq, fallback to LEDC
-#if defined(CONFIG_IDF_TARGET_ESP32S3)
+#if defined(ESP32PWM_USE_MCPWM)
 			for(int u=0; u<MCPWM_NUM_UNITS; u++) {
 				for(int t=0; t<MCPWM_NUM_TIMERS_PER_UNIT; t++) {
 					bool freqMatch = (mcpwmTimers[u][t].freq == freqlocal || mcpwmTimers[u][t].freq == -1);
@@ -213,7 +213,7 @@ int ESP32PWM::allocatenext(double freq) {
 }
 void ESP32PWM::deallocate() {
 	if (isMCPWM) {
-#if defined(CONFIG_IDF_TARGET_ESP32S3)
+#if defined(ESP32PWM_USE_MCPWM)
 		ESP_LOGI(TAG, "PWM deallocating MCPWM unit %d timer %d operator %d", mcpwmUnit, mcpwmTimer, mcpwmOperator);
 		mcpwmTimers[mcpwmUnit][mcpwmTimer].operatorCount--;
 		mcpwmTimers[mcpwmUnit][mcpwmTimer].operators[mcpwmOperator == MCPWM_OPR_A ? 0 : 1] = NULL;
@@ -242,7 +242,7 @@ void ESP32PWM::deallocate() {
 
 int ESP32PWM::getChannel() {
 	if (isMCPWM) {
-#if defined(CONFIG_IDF_TARGET_ESP32S3)
+#if defined(ESP32PWM_USE_MCPWM)
 		return (mcpwmUnit * 10 + mcpwmTimer * 2 + (mcpwmOperator == MCPWM_OPR_A ? 0 : 1)) + 100; // offset to avoid conflict
 #else
 		// This should never happen - isMCPWM should only be true on ESP32S3
@@ -264,7 +264,7 @@ double ESP32PWM::setup(double freq, uint8_t resolution_bits) {
 	resolutionBits = resolution_bits;
 	if (attached()) {
 		if (isMCPWM) {
-#if defined(CONFIG_IDF_TARGET_ESP32S3)
+#if defined(ESP32PWM_USE_MCPWM)
 			// for MCPWM, re-init timer with new freq
 			mcpwm_config_t pwm_config;
 			pwm_config.frequency = freq;
@@ -294,7 +294,7 @@ double ESP32PWM::setup(double freq, uint8_t resolution_bits) {
 		return freq;
 	}
 	if (isMCPWM) {
-#if defined(CONFIG_IDF_TARGET_ESP32S3)
+#if defined(ESP32PWM_USE_MCPWM)
 		mcpwm_config_t pwm_config;
 		pwm_config.frequency = freq;
 		pwm_config.cmpr_a = 0;
@@ -328,7 +328,7 @@ void ESP32PWM::writeScaled(double duty) {
 void ESP32PWM::write(uint32_t duty) {
 	myDuty = duty;
 	if (isMCPWM) {
-#if defined(CONFIG_IDF_TARGET_ESP32S3)
+#if defined(ESP32PWM_USE_MCPWM)
 		float duty_percent = (float)duty / (1 << resolutionBits) * 100.0f;
 		mcpwm_set_duty(mcpwmUnit, mcpwmTimer, mcpwmOperator, duty_percent);
 #else
@@ -388,7 +388,7 @@ void ESP32PWM::adjustFrequency(double freq, double dutyScaled) {
 		dutyScaled=getDutyScaled();
 	writeScaled(dutyScaled);
 	if (isMCPWM) {
-#if defined(CONFIG_IDF_TARGET_ESP32S3)
+#if defined(ESP32PWM_USE_MCPWM)
 		mcpwmTimers[mcpwmUnit][mcpwmTimer].freq = (long)freq;
 		myFreq = freq;
 		// re-init timer with new freq
@@ -454,7 +454,7 @@ double ESP32PWM::writeNote(note_t note, uint8_t octave) {
 }
 uint32_t ESP32PWM::read() {
 	if (isMCPWM) {
-#if defined(CONFIG_IDF_TARGET_ESP32S3)
+#if defined(ESP32PWM_USE_MCPWM)
 		// MCPWM doesn't have a read function, return stored duty
 		return myDuty;
 #else
@@ -488,7 +488,7 @@ void ESP32PWM::attachPin(uint8_t pin) {
 		attach(pin);
 		bool success = true;
 		if (isMCPWM) {
-#if defined(CONFIG_IDF_TARGET_ESP32S3)
+#if defined(ESP32PWM_USE_MCPWM)
 			mcpwm_io_signals_t signal = (mcpwmOperator == MCPWM_OPR_A) ? MCPWM0A : MCPWM0B;
 			if (mcpwmUnit == MCPWM_UNIT_1) signal = (mcpwmOperator == MCPWM_OPR_A) ? MCPWM1A : MCPWM1B;
 			mcpwm_gpio_init(mcpwmUnit, signal, pin);
@@ -602,7 +602,7 @@ ESP32PWM* pwmFactory(int pin) {
 			if (ESP32PWM::ChannelUsed[i]->getPin() == pin)
 				return ESP32PWM::ChannelUsed[i];
 		}
-#if defined(CONFIG_IDF_TARGET_ESP32S3)
+#if defined(ESP32PWM_USE_MCPWM)
 	for(int u=0; u<MCPWM_NUM_UNITS; u++) {
 		for(int t=0; t<MCPWM_NUM_TIMERS_PER_UNIT; t++) {
 			for(int o=0; o<MCPWM_NUM_OPERATORS_PER_TIMER; o++) {

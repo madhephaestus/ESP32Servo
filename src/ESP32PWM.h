@@ -47,8 +47,10 @@
 #define NUM_PWM 16
 #endif
 
-// MCPWM support for ESP32S3
-#if defined(CONFIG_IDF_TARGET_ESP32S3)
+// MCPWM support for ESP32S3 (legacy driver/mcpwm.h was removed in ESP-IDF 6.0;
+// fall back to LEDC-only when it is unavailable)
+#if defined(CONFIG_IDF_TARGET_ESP32S3) && __has_include("driver/mcpwm.h")
+#define ESP32PWM_USE_MCPWM 1
 #include "driver/mcpwm.h"
 #define MCPWM_NUM_UNITS 2
 #define MCPWM_NUM_TIMERS_PER_UNIT 3
@@ -82,7 +84,7 @@ private:
 	bool isMCPWM = false;
 	int allocatenext(double freq);
 
-#if defined(CONFIG_IDF_TARGET_ESP32S3)
+#if defined(ESP32PWM_USE_MCPWM)
 	mcpwm_unit_t mcpwmUnit;
 	mcpwm_timer_t mcpwmTimer;
 	mcpwm_operator_t mcpwmOperator;
@@ -155,7 +157,7 @@ public:
 	static ESP32PWM * ChannelUsed[NUM_PWM]; // used to track whether a channel is in service
 	static long timerFreqSet[4];
 
-#if defined(CONFIG_IDF_TARGET_ESP32S3)
+#if defined(ESP32PWM_USE_MCPWM)
 	static MCPWMTimerInfo mcpwmTimers[MCPWM_NUM_UNITS][MCPWM_NUM_TIMERS_PER_UNIT];
 #endif
 
@@ -199,7 +201,7 @@ public:
 		return false;
 	}
 	static int channelsRemaining() {
-#if defined(CONFIG_IDF_TARGET_ESP32S3)
+#if defined(ESP32PWM_USE_MCPWM)
 		return NUM_PWM + (MCPWM_NUM_UNITS * MCPWM_NUM_TIMERS_PER_UNIT * MCPWM_NUM_OPERATORS_PER_TIMER) - PWMCount;
 #else
 		return NUM_PWM - PWMCount;
