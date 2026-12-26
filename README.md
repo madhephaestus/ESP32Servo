@@ -35,6 +35,16 @@ myservo.attach(18);        // Attach to pin 18
 myservo.write(90);         // Set to 90 degrees
 ```
 
+With the default timer width of 10 bits one step is about 20 us, so a servo turns in steps of about 2 degrees and `read()` can differ from the last `write()` by up to 3 degrees. For finer steps set a wider timer after `attach()`, which always starts with the default:
+
+```cpp
+myservo.attach(18, 500, 2500);
+myservo.setTimerWidth(14); // steps of about 1.2 us
+myservo.write(90);
+```
+
+`attach(pin, min, max)` keeps min and max between 500 and 2500 us. `write(angle)` spreads 0 to 180 degrees over the range that is left: after `attach(18, 500, 2700)`, `write(90)` asks for 1500 us, not 1600.
+
 ### Advanced PWM Control
 ```cpp
 #include <ESP32PWM.h>
@@ -111,8 +121,9 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
 ### **New ESP32-specific functions**
  
 ```
-    setTimerWidth(value) - Sets the PWM timer width (must be 16-20) (ESP32 ONLY);
-        as a side effect, the pulse width is recomputed.
+    setTimerWidth(value) - Sets the PWM timer width (must be 10-20, on the ESP32-C3 10-14) (ESP32 ONLY);
+        as a side effect, the pulse width is recomputed. Call it after attach(),
+        which sets the width back to the default.
 
     int readTimerWidth() - Gets the PWM timer width (ESP32 ONLY) 
 ```
@@ -123,13 +134,13 @@ default min pulse width for attach(): 544us
 
 default max pulse width for attach(): 2400us
 
-default timer width 16 (if timer width is not set)
+default timer width 10 (if timer width is not set)
 
 default pulse width 1500us (servos are initialized with this value)
 
-MINIMUM pulse with: 500us
+MINIMUM pulse width: 500us
 
-MAXIMUM pulse with: 2500us
+MAXIMUM pulse width: 2500us
 
 MAXIMUM number of servos: Varies by ESP32 variant
 - ESP32S3: 20 channels (8 LEDC + 12 MCPWM)
